@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- lets "Add to Home Screen" open it full screen, like an app -->
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="manifest" href="manifest.webmanifest">
+<title>Phone test</title>
+<style>
+  body { font: 18px/1.4 -apple-system, system-ui, sans-serif; margin: 0; padding: 20px; background: #f7f5f0; color: #222; }
+  h1 { font-size: 24px; margin: 0 0 4px; }
+  p.note { color: #666; font-size: 15px; margin: 0 0 20px; }
+  section { background: #fff; border-radius: 12px; padding: 16px; margin-bottom: 16px; }
+  button, label.button { display: block; width: 100%; box-sizing: border-box; padding: 16px; font-size: 20px;
+    border: 0; border-radius: 10px; background: #3b6ea5; color: #fff; text-align: center; }
+  input[type=file] { display: none; }
+  pre { white-space: pre-wrap; font-size: 15px; margin: 12px 0 0; }
+  img { max-width: 100%; margin-top: 12px; border: 1px solid #ddd; }
+</style>
+</head>
+<body>
+<h1>Phone test</h1>
+<p class="note">Nothing on this page is sent anywhere. The photo and the location stay on this phone.</p>
+
+<section>
+  <label class="button" for="photo">Take a photo</label>
+  <!-- capture="environment" asks the phone for its rear camera -->
+  <input id="photo" type="file" accept="image/*" capture="environment">
+  <pre id="photo-out"></pre>
+  <img id="photo-img" alt="">
+</section>
+
+<section>
+  <button id="where">Where am I?</button>
+  <pre id="where-out"></pre>
+</section>
+
+<section>
+  <pre id="page-out"></pre>
+</section>
+
+<script>
+const LONG_SIDE = 2000;   // the size we'd send receipts at; to be checked against real ones
+const kb = n => Math.round(n / 1024).toLocaleString() + " KB";
+
+document.getElementById("photo").addEventListener("change", async e => {
+  const file = e.target.files[0];
+  if (!file) return;
+  const out = document.getElementById("photo-out");
+  const img = await createImageBitmap(file);
+  const scale = Math.min(1, LONG_SIDE / Math.max(img.width, img.height));
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.round(img.width * scale);
+  canvas.height = Math.round(img.height * scale);
+  canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
+  const small = await new Promise(r => canvas.toBlob(r, "image/jpeg", 0.85));
+  out.textContent =
+    `As taken: ${img.width} × ${img.height}, ${kb(file.size)}\n` +
+    `Shrunk:   ${canvas.width} × ${canvas.height}, ${kb(small.size)}\n` +
+    `Below is the shrunk one. Zoom in: is it readable?`;
+  document.getElementById("photo-img").src = URL.createObjectURL(small);
+});
+
+document.getElementById("where").addEventListener("click", () => {
+  const out = document.getElementById("where-out");
+  out.textContent = "Asking the phone…";
+  navigator.geolocation.getCurrentPosition(p => {
+    const { latitude: lat, longitude: lon, accuracy } = p.coords;
+    out.innerHTML = "";
+    out.append(
+      `Latitude:  ${lat.toFixed(5)}\nLongitude: ${lon.toFixed(5)}\n` +
+      `Accurate to about ${Math.round(accuracy * 3.28)} feet\n\n`);
+    const a = document.createElement("a");
+    a.href = `https://maps.apple.com/?ll=${lat},${lon}&q=Here`;
+    a.textContent = "Show on map (opens Apple Maps)";
+    out.append(a);
+  }, err => {
+    out.textContent = `The phone said no: ${err.message} (code ${err.code})`;
+  }, { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 });
+});
+
+document.getElementById("page-out").textContent =
+  `Secure page (needed for location): ${window.isSecureContext ? "yes" : "NO"}\n` +
+  `Opened from the home screen: ${navigator.standalone || matchMedia("(display-mode: standalone)").matches ? "yes" : "no"}`;
+</script>
+</body>
+</html>

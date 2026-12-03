@@ -1,0 +1,6 @@
+{
+  "name": "Phone test",
+  "short_name": "Phone test",
+  "start_url": ".",
+  "display": "standalone"
+}
